@@ -13,7 +13,12 @@ export const CATS = [
   { id: 'gift', name: 'Подарунок', color: '#494fdf', icon: 'plus', income: true },
   { id: 'extra', name: 'Підробіток', color: '#494fdf', icon: 'plus', income: true },
 ];
-export const catBy = id => CATS.find(c => c.id === id) || CATS.find(c => c.id === 'other');
+// Свої категорії витрат користувача (S.cats) — store.js кладе їх сюди при завантаженні й кожному save()
+export const CUSTOM = { list: [] };
+export const CAT_COLORS = ['#00a87e', '#e61e49', '#007bc2', '#8f5bff', '#ec7e00', '#b09000', '#4f55f1', '#ff4d8b'];
+// Усі категорії витрат: вбудовані, потім свої, «Інше» в кінці
+export const expenseCats = () => [...CATS.filter(c => !c.income && c.id !== 'other'), ...CUSTOM.list.map(c => ({ icon: 'dots', ...c })), CATS.find(c => c.id === 'other')];
+export const catBy = id => CATS.find(c => c.id === id) || CUSTOM.list.map(c => ({ icon: 'dots', ...c })).find(c => c.id === id) || CATS.find(c => c.id === 'other');
 
 export const DEPTS = ['Овочі та фрукти', 'Молочне', 'М’ясо та риба', 'Бакалія', 'Хліб', 'Заморозка', 'Напої', 'Для дому', 'Інше'];
 // Подсказка отдела по названию товара

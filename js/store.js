@@ -1,5 +1,6 @@
 // Хранилище: одно дерево состояния в localStorage. Коллекции = будущие листы Google Таблицы.
 // У каждой записи есть id и updatedAt — это нужно для синхронизации. Схема описана в docs/DATA.md.
+import { CUSTOM } from './data.js';
 const KEY = 'myday.v1';
 export const SCHEMA = 1;
 
@@ -16,7 +17,8 @@ const blank = () => ({
   accounts: [],      // {id,name,kind:'card'|'cash'|'goal',opening,updatedAt}; у копилки (goal) ещё target и color
   tx: [],            // {id,date,type:'expense'|'income'|'transfer',amount,category,account,toAccount,note,updatedAt}
   budgets: {},       // {categoryId: limitPerMonth}
-  plan: { income: 0, fixed: 0, save: 0 }, // план месяца: доход, обязательные платежи, сколько отложить
+  cats: [],          // свої категорії витрат: {id:'c_…', name, color}
+  plan: { income: 0, fixed: 0, save: 0, bills: [] }, // план місяця: дохід, обов’язкові платежі (fixed = сума bills [{id,name,amount}]), скільки відкласти
   shop: [],          // {id,name,qty,price,dept,done,auto,updatedAt}
   trips: [],         // {id,date,total,count,updatedAt}
   staples: [],       // названия постоянных товаров
@@ -35,6 +37,7 @@ const blank = () => ({
 });
 
 export let S = load();
+CUSTOM.list = S.cats || [];
 function load() {
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.schema === SCHEMA) return toUk({ ...blank(), ...raw, profile: { ...blank().profile, ...raw.profile }, look: { ...blank().look, ...raw.look }, stats: { ...blank().stats, ...raw.stats }, sync: { ...blank().sync, ...raw.sync } }, raw.lang); } catch (e) {}
   return blank();
@@ -56,7 +59,7 @@ export const onChange = fn => subs.push(fn);
 export const SYNCED = ['accounts', 'tx', 'shop', 'trips', 'food', 'workouts', 'myFoods', 'aiRecipes'];
 let known = {};
 export function snap() { SYNCED.forEach(c => { known[c] = new Set(S[c].map(r => r.id)); }); }
-export function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+export function persist() { CUSTOM.list = S.cats || []; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 export function save() {
   const now = new Date().toISOString();
   SYNCED.forEach(c => { const have = new Set(S[c].map(r => r.id)); (known[c] || []).forEach(id => { if (!have.has(id)) (S.gone[c] = S.gone[c] || {})[id] = now; }); });

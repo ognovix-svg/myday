@@ -5,7 +5,7 @@
 // Конфлікти: перемагає запис із пізнішим updatedAt.
 import { S, save, snap, persist, onChange, SYNCED } from './store.js';
 
-const KEYS = { profile: 0, look: 0, water: 0, videos: 0, got: 0, stats: 0, budgets: 0, plan: 0, mealPlan: 1, staples: 1 }; // mealPlan спільне: одне меню на всіх, порції — у people // 1 — спільне
+const KEYS = { profile: 0, look: 0, water: 0, videos: 0, got: 0, stats: 0, budgets: 0, cats: 0, plan: 0, mealPlan: 1, staples: 1 }; // mealPlan спільне: одне меню на всіх, порції — у people // 1 — спільне
 export const syncReady = () => !!(S.ai.url && S.ai.token && S.sync.user);
 export const state = { busy: false, error: '', at: '' };
 let timer = null, applying = false, listeners = [];
