@@ -15,6 +15,7 @@ export function renderToday() {
   const lastId = got.sort((a, b) => S.got[a].localeCompare(S.got[b])).pop(), li = ACH.findIndex(a => a[0] === lastId), la = ACH[li];
   return `<div class="top"><span class="mu">${new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="ib" aria-label="Налаштування" onclick="A.openSettings()">${ic('gear', 20)}</button></div>
   <div class="hero"><div style="font-size:12.5px;opacity:.85">${S.profile.name ? esc(S.profile.name) + ', усього' : 'Усього'} на рахунках</div><div class="dis" style="font-size:54px;margin:12px 0 20px">${money(total())}</div><div class="row between"><button class="cta" onclick="A.openTx('expense')">Записати</button>${pi ? `<span style="font-size:12.5px;text-align:right;opacity:.9">сьогодні можна<br><b style="font-size:17px">${money(Math.round(Math.max(0, pi.daily - pi.today)))}</b></span>` : ''}</div></div>
+  ${!syncReady() ? `<button class="w" style="display:block;width:100%;text-align:left;border:1px dashed var(--dim);margin-top:14px" onclick="A.connectOpen()"><div style="font-weight:600;font-size:15px">Підключити спільну таблицю</div><div class="mu" style="margin-top:4px;line-height:1.45">Зараз дані лише на цьому пристрої. Після підключення з’являться ваші рахунки, операції та покупки, а ШІ запрацює.</div></button>` : ''}
   ${acts()}
   <div class="g"><button class="w" onclick="A.go('food')"><div class="mu">Їжа</div><div class="dis" style="font-size:32px;margin:10px 0 4px;letter-spacing:-1.2px">${num(e)}</div><div class="mu">з ${num(t.kcal)} ккал</div><div class="thin"><i style="width:${Math.min(e / t.kcal * 100, 100)}%;background:${e > t.kcal * 1.05 ? '#e23b4a' : '#00a87e'}"></i></div></button>
   <button class="w" onclick="A.go('sport')"><div class="mu">Спорт · ${whenText(nt)}</div><div class="dis" style="font-size:19px;margin:12px 0 8px;letter-spacing:-.6px;white-space:nowrap">Тренування ${'АБВ'[nextPlanIndex()]}</div><div class="mu">${S.workouts.length ? 'виконано: ' + S.workouts.length : 'ще не починали'}</div></button></div>
@@ -62,7 +63,25 @@ A.openSettings = () => sheet(head('Налаштування') + `
   ${syncReady() ? `<button class="cta sec wide" onclick="A.syncNow()">Синхронізувати зараз</button>` : ''}
   <span class="fl">Дані</span><div class="row"><button class="cta sec" style="flex:1" onclick="A.exportData()">Завантажити копію</button><button class="cta sec" style="flex:1" onclick="A.importData()">Відновити з копії</button></div>
   <button class="cta sec wide" style="color:#e23b4a" onclick="A.resetAsk()">Стерти всі дані</button>
-  <div class="mu" style="margin-top:14px;text-align:center">Дані зберігаються на цьому пристрої. Синхронізація з Google Таблицею з’явиться на наступному етапі.</div>`);
+  <div class="mu" style="margin-top:14px;text-align:center">Дані зберігаються на цьому пристрої й, якщо підключено таблицю, у Google Таблиці.</div>`);
+// Окрема шторка підключення для нового телефона: адреса, пароль, логін → одразу синхронізація
+A.connectOpen = () => sheet(head('Підключення') + `<div class="mu" style="line-height:1.5">Введи те саме, що на іншому пристрої: «Налаштування» → розділ ШІ. Логін — свій: на всіх твоїх пристроях однаковий, у другої людини інший.</div>
+  <label><span class="fl">Адреса сервера</span><input class="inp" id="aiu" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.ai.url)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label><span class="fl">Пароль застосунку</span><input class="inp" id="ait" value="${esc(S.ai.token)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label><span class="fl">Логін</span><input class="inp" id="syu" placeholder="наприклад max" value="${esc(S.sync.user)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <div class="mu" id="cst" style="margin-top:10px"></div>
+  <button class="cta wide" onclick="A.connectSave()">Підключити</button>`);
+A.connectSave = async () => {
+  const url = val('aiu').trim(), token = val('ait').trim(), u = val('syu').trim().toLowerCase(), st = $('#cst');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { st.textContent = 'Адреса має починатися з https://script.google.com/ і закінчуватися на /exec.'; return; }
+  if (!token || !u) { st.textContent = 'Заповни пароль і логін.'; return; }
+  S.ai = { url, token }; if (u !== S.sync.user) S.sync = { user: u, last: '', sent: {} }; save();
+  st.textContent = 'Підключаюся…';
+  const ok = await syncNow();
+  if (!ok) { st.textContent = 'Не вийшло: ' + (syncState.error || 'спробуй ще раз за кілька секунд'); return; }
+  closeSheet(); toast({ icon: ic('check', 20), top: 'Таблицю підключено', title: 'Дані завантажено' });
+  if (!S.profile.onboarded) A.startSurvey(); // новий логін: анкети в таблиці ще немає
+};
 A.aiSave = () => { S.ai = { url: val('aiu'), token: val('ait') }; const u = val('syu').trim().toLowerCase(); if (u !== S.sync.user) S.sync = { user: u, last: '', sent: {} }; save(); A.openSettings(); toast({ icon: ic('spark', 20), top: 'ШІ', title: aiReady() ? 'Підключення збережено' : 'Підключення прибрано' }); };
 A.exportData = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' })); a.download = `myday-${iso()}.json`; a.click(); };
 A.importData = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json'; i.onchange = async () => { try { importJson(await i.files[0].text()); applyLook(); closeSheet(); } catch (e) { sheet(head('Не вийшло') + `<div class="empty">${esc(e.message)}</div>`); } }; i.click(); };

@@ -13,7 +13,8 @@ const STEPS = [
   () => `<div class="dis h1">Давай знайомитись</div><p class="mu">П’ять коротких кроків. За відповідями застосунок порахує норму калорій, складе тренування й підбере меню. Усе можна змінити пізніше.</p>
     <label><span class="fl">Як тебе звати</span><input class="inp" value="${esc(d.name)}" placeholder="Ім’я" onchange="A.obIn('name',this.value,1)"></label>
     <span class="fl">Стать (потрібна для формули калорій)</span>${chips([['f', 'Жіноча'], ['m', 'Чоловіча']], d.sex, "A.obSet('sex',")}
-    ${num('Вік', 'age', 'років')}`,
+    ${num('Вік', 'age', 'років')}
+    ${!S.profile.onboarded ? `<button class="cta sec wide" style="margin-top:18px" onclick="A.obConnect()">Я вже користуюсь MyDay на іншому пристрої</button>` : ''}`,
   () => `<div class="dis h1">Тіло й мета</div><div class="g">${num('Зріст', 'height', 'см')}${num('Вага', 'weight', 'кг')}</div>
     <span class="fl">Мета</span>${chips([['lose', 'Схуднути'], ['keep', 'Тримати форму'], ['gain', 'Набрати масу']], d.goal, "A.obSet('goal',")}
     ${d.goal === 'lose' ? `<span class="fl">Темп</span>${chips([['slow', 'Плавно, −10%'], ['fast', 'Швидше, −20%']], d.pace, "A.obSet('pace',")}` : ''}
@@ -45,6 +46,8 @@ A.obDay = i => { d.days = d.days.includes(i) ? d.days.filter(x => x !== i) : [..
 A.obAcc = (k, v) => { acc[k] = v; };
 A.obGo = n => { step += n; bus.render(); document.querySelector('#screen').scrollTop = 0; };
 A.obCancel = () => { d = null; bus.render(); };
+// Другий пристрій: замість анкети — підключення до таблиці; профіль приїде звідти (A.connectSave)
+A.obConnect = () => { d = null; bus.render(); A.connectOpen(); };
 A.obFinish = () => {
   if (!S.accounts.length) {
     S.accounts.push(stamp({ name: acc.card.trim() || 'Картка', kind: 'card', opening: parseFloat(acc.cardBal) || 0 }));
