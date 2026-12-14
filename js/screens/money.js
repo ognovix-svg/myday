@@ -1,0 +1,128 @@
+// Раздел «Деньги»: счета, расход/доход/перевод, траты за месяц, бюджеты, лента операций.
+import { S, save, stamp, iso, money, balance, total, spentByCat, wallets, goals, saved } from '../store.js';
+import { A, ic, sheet, closeSheet, head, esc, val, fnum, chips, catGauge } from '../ui.js';
+import { CATS, catBy } from '../data.js';
+
+export const acts = () => `<div class="acts">${[['minus', 'Витрата', "A.openTx('expense')"], ['plus', 'Дохід', "A.openTx('income')"], ['swap', 'Переказ', 'A.openTr()'], ['look', 'Кольори', 'A.openLook()']].map(a => `<button onclick="${a[2]}"><span>${ic(a[0])}</span>${a[1]}</button>`).join('')}</div>`;
+const accName = id => (S.accounts.find(a => a.id === id) || { name: 'Видалений рахунок' }).name;
+const dateRu = d => d === iso() ? 'сьогодні' : new Date(d + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
+
+export function renderMoney() {
+  const sp = Object.entries(spentByCat()).sort((a, b) => b[1] - a[1]), sum = sp.reduce((s, x) => s + x[1], 0), bud = Object.entries(S.budgets);
+  const ops = [...S.tx].sort((a, b) => (b.date + b.updatedAt).localeCompare(a.date + a.updatedAt)).slice(0, 40);
+  return `<div class="top"><span class="mu">Усі рахунки · ${new Date().toLocaleDateString('uk-UA', { month: 'long' })}</span></div>
+  <div class="dis h1">${money(total())}</div>
+  <div class="w flat">${wallets().map(a => `<button class="li" onclick="A.accEdit('${a.id}')"><span>${esc(a.name)}<small>${a.kind === 'cash' ? 'Готівка' : 'Картка'}</small></span><b>${money(balance(a.id))}</b></button>`).join('')}<button class="li dim" onclick="A.accEdit('')">${ic('plus', 18)}<span>Додати рахунок</span></button></div>
+  ${acts()}
+  ${planWidget()}
+  <h4><span>Скарбнички${goals().length ? ' · ' + money(saved()) : ''}</span><button class="chip" onclick="A.goalEdit('')">+ Ціль</button></h4>
+  ${goals().length ? `<div class="g">${goals().map(g => { const b = balance(g.id), p = g.target ? b / g.target : 0; return `<button class="w" style="text-align:center" onclick="A.goal('${g.id}')"><span style="display:grid;place-items:center">${catGauge(g.color, p, 96)}</span><div style="font-weight:600;margin-top:8px">${esc(g.name)}</div><div class="mu" style="margin-top:2px">${money(Math.round(b))} з ${money(g.target)}</div><div class="dis" style="font-size:22px;letter-spacing:-.8px;margin-top:8px">${Math.floor(p * 100)}%</div></button>`; }).join('')}</div>` : `<div class="w mu" style="line-height:1.45">Створи ціль, наприклад «Відпустка» чи «Новий телефон», і відкладай на неї з будь-якого рахунку. Котик-скарбничка наповнюватиметься.</div>`}
+  <h4>Аналітика</h4><div class="w"><div class="row between" style="font-size:14px"><span>Витрати за місяць</span><b>${money(Math.round(sum))}</b></div>
+   ${sum ? `<div class="seg">${sp.map(([k, x]) => `<i style="flex:${x};background:${catBy(k).color}"></i>`).join('')}</div><div class="leg">${sp.map(([k, x]) => `<span><i style="background:${catBy(k).color}"></i>${catBy(k).name} ${money(Math.round(x))}</span>`).join('')}</div>` : '<div class="mu" style="margin-top:8px">Цього місяця витрат поки немає.</div>'}</div>
+  <div class="w mt"><div class="row between" style="font-size:14px"><span>Бюджети</span><button class="chip" onclick="A.budgetEdit()">${bud.length ? 'Змінити' : 'Задати'}</button></div>
+   ${bud.length ? bud.map(([k, l]) => { const s = spentByCat()[k] || 0; return `<div class="row between" style="font-size:12.5px;margin-top:14px"><span>${catBy(k).name}</span><span class="mu">${money(Math.round(s))} з ${money(l)}${s > l ? ' · перевитрата' : ''}</span></div><div class="thin" style="margin-top:6px"><i style="width:${Math.min(s / l * 100, 100)}%;background:${s / l > 0.8 ? '#e23b4a' : catBy(k).color}"></i></div>`; }).join('') : '<div class="mu" style="margin-top:8px">Задай ліміт на категорію, і застосунок попередить, коли залишиться менше 20%.</div>'}</div>
+  <h4>Операції</h4><div class="w flat">${ops.length ? ops.map(t => { const tr = t.type === 'transfer', c = catBy(t.category); return `<button class="li" onclick="A.txView('${t.id}')"><span class="dot" style="background:${tr ? '#505a63' : c.color}">${ic(tr ? 'swap' : c.icon, 18)}</span><span class="grow">${esc(t.note) || (tr ? 'Переказ' : c.name)}<small>${tr ? esc(accName(t.account)) + ' → ' + esc(accName(t.toAccount)) : c.name + ' · ' + esc(accName(t.account))} · ${dateRu(t.date)}</small></span><b style="${t.type === 'income' ? 'color:#00a87e' : ''}">${tr ? money(t.amount) : money(t.type === 'income' ? t.amount : -t.amount, true)}</b></button>`; }).join('') : '<div class="empty">Операцій поки немає. Натисни «Витрата» або «Дохід».</div>'}</div>
+  <div class="w mt mu" style="line-height:1.45"><b style="color:var(--tx);font-weight:600">Зв’язок із банком</b><br>Наступний етап: імпорт виписки й автозапис зі сповіщень банку. Поки що операції вносяться кнопками.</div>`;
+}
+
+let pc = 'food';
+A.openTx = type => {
+  if (!wallets().length) return A.accEdit('');
+  const cs = CATS.filter(c => !!c.income === (type === 'income')); pc = cs[0].id;
+  sheet(head(type === 'income' ? 'Дохід' : 'Витрата') + `<label><span class="fl">Сума</span><input class="inp dis" id="am" type="number" inputmode="decimal" placeholder="0" style="height:72px;font-size:36px;letter-spacing:-1.5px"></label>
+  <span class="fl">Категорія</span><div id="cs">${chips(cs.map(c => [c.id, c.name]), pc, 'A.txCat(')}</div>
+  <div class="g"><label><span class="fl">Рахунок</span><select class="inp" id="ac">${wallets().map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label><label><span class="fl">Дата</span><input class="inp" id="dt" type="date" value="${iso()}" max="${iso()}"></label></div>
+  <label><span class="fl">Коментар</span><input class="inp" id="nt" placeholder="Необов’язково"></label>
+  <button class="cta wide" onclick="A.txSave('${type}')">Зберегти</button>`);
+};
+A.txCat = id => { pc = id; document.querySelectorAll('#cs .chip').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('onclick').includes(`'${id}'`))); };
+A.txSave = type => { const x = fnum('am'); if (!(x > 0)) return; S.tx.push(stamp({ date: val('dt') || iso(), type, amount: x, category: pc, account: val('ac'), note: val('nt') })); closeSheet(); save(); };
+A.openTr = () => {
+  if (wallets().length < 2) return sheet(head('Переказ') + `<div class="empty">Для переказу потрібно щонайменше два рахунки.</div><button class="cta wide" onclick="A.accEdit('')">Додати рахунок</button>`);
+  const opt = sel => wallets().map((a, i) => `<option value="${a.id}" ${i === sel ? 'selected' : ''}>${esc(a.name)} · ${money(balance(a.id))}</option>`).join('');
+  sheet(head('Переказ') + `<label><span class="fl">Звідки</span><select class="inp" id="tf">${opt(0)}</select></label><label><span class="fl">Куди</span><select class="inp" id="tt">${opt(1)}</select></label>
+  <label><span class="fl">Сума</span><input class="inp" id="ta" type="number" inputmode="decimal" placeholder="0"></label>
+  <div class="mu" style="margin-top:12px">Переказ між своїми рахунками не вважається витратою.</div><button class="cta wide" onclick="A.trSave()">Переказати</button>`);
+};
+A.trSave = () => { const f = val('tf'), t = val('tt'), x = fnum('ta'); if (!(x > 0) || f === t) return; S.tx.push(stamp({ date: iso(), type: 'transfer', amount: x, account: f, toAccount: t, category: '', note: '' })); closeSheet(); save(); };
+A.txView = id => { const t = S.tx.find(x => x.id === id), tr = t.type === 'transfer'; sheet(head(tr ? 'Переказ' : catBy(t.category).name) + `<div class="dis" style="font-size:44px;margin:8px 0">${money(t.amount)}</div><div class="mu">${dateRu(t.date)} · ${esc(accName(t.account))}${tr ? ' → ' + esc(accName(t.toAccount)) : ''}${t.note ? ' · ' + esc(t.note) : ''}</div><button class="cta sec wide" onclick="A.txDel('${id}')">Видалити операцію</button>`); };
+A.txDel = id => { S.tx = S.tx.filter(x => x.id !== id); closeSheet(); save(); };
+
+let ae = null;
+A.accEdit = id => {
+  if (id !== undefined) ae = id ? { ...S.accounts.find(a => a.id === id) } : { id: '', name: '', kind: 'card', opening: 0 };
+  const used = ae.id && S.tx.some(t => t.account === ae.id || t.toAccount === ae.id);
+  sheet(head(ae.id ? 'Рахунок' : 'Новий рахунок') + `<label><span class="fl">Назва</span><input class="inp" id="an" value="${esc(ae.name)}" placeholder="Наприклад: Картка «Основна»"></label>
+  <span class="fl">Тип</span>${chips([['card', 'Картка'], ['cash', 'Готівка']], ae.kind, 'A.accKind(')}
+  <label><span class="fl">Початковий залишок</span><input class="inp" id="ao" type="number" inputmode="decimal" value="${ae.opening || ''}" placeholder="0"></label>
+  <div class="mu" style="margin-top:8px">Поточний баланс рахується сам: початковий залишок плюс усі операції.</div>
+  <button class="cta wide" onclick="A.accSave()">Зберегти</button>${ae.id ? `<button class="cta sec wide" ${used ? 'disabled style="opacity:.45"' : ''} onclick="A.accDel()">${used ? 'Видалити не можна: є операції' : 'Видалити рахунок'}</button>` : ''}`);
+};
+A.accKind = k => { ae.name = val('an'); ae.opening = fnum('ao') || 0; ae.kind = k; A.accEdit(); };
+A.accSave = () => { const name = val('an'); if (!name) return; const rec = { name, kind: ae.kind, opening: fnum('ao') || 0 }; if (ae.id) Object.assign(S.accounts.find(a => a.id === ae.id), rec, { updatedAt: new Date().toISOString() }); else S.accounts.push(stamp(rec)); closeSheet(); save(); };
+A.accDel = () => { S.accounts = S.accounts.filter(a => a.id !== ae.id); closeSheet(); save(); };
+A.budgetEdit = () => sheet(head('Бюджети на місяць') + `<div class="mu">Залиш поле порожнім, якщо ліміт на категорію не потрібен.</div>${CATS.filter(c => !c.income).map(c => `<label><span class="fl">${c.name}</span><input class="inp" id="b_${c.id}" type="number" inputmode="decimal" value="${S.budgets[c.id] || ''}" placeholder="Без ліміту"></label>`).join('')}<button class="cta wide" onclick="A.budgetSave()">Зберегти</button>`);
+A.budgetSave = () => { S.budgets = {}; CATS.filter(c => !c.income).forEach(c => { const v = fnum('b_' + c.id); if (v > 0) S.budgets[c.id] = v; }); closeSheet(); save(); };
+
+// ---- план месяца: всё считается из цифр, которые ввёл пользователь ----
+// Доход: из плана, а если поле пустое — сумма внесённых доходов за месяц.
+// Свободные деньги = доход − обязательные платежи − сумма «отложить». Траты категории «Обязательные» в них не входят.
+export function planInfo() {
+  const p = S.plan, m = iso().slice(0, 7), tx = S.tx.filter(t => t.date.startsWith(m)), sum = f => tx.filter(f).reduce((s, t) => s + t.amount, 0);
+  const fact = sum(t => t.type === 'income'), income = p.income || fact; if (!income) return null;
+  const isGoal = id => (S.accounts.find(a => a.id === id) || {}).kind === 'goal';
+  const fixedPaid = sum(t => t.type === 'expense' && t.category === 'fixed'), spent = sum(t => t.type === 'expense' && t.category !== 'fixed');
+  const today = sum(t => t.type === 'expense' && t.category !== 'fixed' && t.date === iso());
+  const put = sum(t => t.type === 'transfer' && isGoal(t.toAccount)) - sum(t => t.type === 'transfer' && isGoal(t.account));
+  const free = income - (p.fixed || 0) - (p.save || 0), now = new Date(), left = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  return { income, byFact: !p.income, free, spent, fixedPaid, put, today, left, daily: Math.max(0, (free - (spent - today)) / left) };
+}
+const bar = (label, a, b, color) => `<div class="row between" style="font-size:12.5px;margin-top:14px"><span>${label}</span><span class="mu">${money(Math.round(a))} з ${money(Math.round(b))}</span></div><div class="thin" style="margin-top:6px"><i style="width:${b > 0 ? Math.min(a / b * 100, 100) : 0}%;background:${color}"></i></div>`;
+function planWidget() {
+  const i = planInfo(), p = S.plan;
+  if (!i) return `<div class="w"><div class="row between" style="font-size:14px"><span>План місяця</span><button class="chip" onclick="A.planEdit()">Задати</button></div><div class="mu" style="margin-top:8px;line-height:1.45">Введи дохід, обов’язкові платежі та скільки хочеш відкласти. Застосунок порахує, скільки можна витрачати на день.</div></div>`;
+  const over = i.today > i.daily;
+  return `<div class="w"><div class="row between" style="font-size:14px"><span>План місяця</span><button class="chip" onclick="A.planEdit()">Змінити</button></div>
+  <div class="mu" style="margin-top:12px">Сьогодні можна витратити</div><div class="dis" style="font-size:40px;letter-spacing:-1.5px;margin:6px 0;${over ? 'color:#e23b4a' : ''}">${money(Math.round(Math.max(0, i.daily - i.today)))}</div>
+  <div class="mu">${over ? `перевитрата за день ${money(Math.round(i.today - i.daily))}` : `витрачено сьогодні ${money(Math.round(i.today))} з ${money(Math.round(i.daily))}`} · до кінця місяця ${i.left} дн.</div>
+  ${bar('Вільні гроші', i.spent, i.free, i.spent > i.free ? '#e23b4a' : '#00a87e')}${p.fixed ? bar('Обов’язкові платежі', i.fixedPaid, p.fixed, '#8d969e') : ''}${p.save ? bar('У скарбнички', Math.max(0, i.put), p.save, '#494fdf') : ''}
+  <div class="mu" style="margin-top:12px">Дохід ${money(Math.round(i.income))}${i.byFact ? ' — за внесеними доходами' : ' — з плану'}</div></div>`;
+}
+A.planEdit = () => { const p = S.plan; sheet(head('План місяця') + `<div class="mu" style="line-height:1.45">Усі розрахунки йдуть від цих цифр. Вільні гроші = дохід − обов’язкові − відкласти.</div>
+  <label><span class="fl">Дохід на місяць</span><input class="inp" id="pi" type="number" inputmode="decimal" value="${p.income || ''}" placeholder="Порожньо — рахувати за внесеними доходами"></label>
+  <label><span class="fl">Обов’язкові платежі: оренда, зв’язок, кредит</span><input class="inp" id="pf" type="number" inputmode="decimal" value="${p.fixed || ''}" placeholder="0"></label>
+  <label><span class="fl">Скільки відкласти у скарбнички</span><input class="inp" id="ps" type="number" inputmode="decimal" value="${p.save || ''}" placeholder="0"></label>
+  <div class="mu" style="margin-top:8px;line-height:1.45">Коли платиш за оренду чи зв’язок, записуй витрату в категорію «Обов’язкові»: вона не зменшить денний ліміт.</div>
+  <button class="cta wide" onclick="A.planSave()">Зберегти</button>`); };
+A.planSave = () => { S.plan = { income: fnum('pi') || 0, fixed: fnum('pf') || 0, save: fnum('ps') || 0 }; closeSheet(); save(); };
+
+// ---- копилки: это счета вида goal, деньги попадают в них переводом ----
+let ge = null;
+A.goal = id => { const g = S.accounts.find(a => a.id === id), b = balance(id), p = g.target ? b / g.target : 0, rest = Math.max(0, g.target - b);
+  const ins = S.tx.filter(t => t.type === 'transfer' && t.toAccount === id).sort((a, c) => a.date.localeCompare(c.date));
+  const months = ins.length ? Math.max(1, (new Date(iso()) - new Date(ins[0].date)) / 2592e6) : 0, rate = ins.length ? b / months : (S.plan.save || 0) / Math.max(1, goals().filter(x => balance(x.id) < x.target).length);
+  const eta = rest <= 0 ? 'Ціль досягнуто. Котик у короні!' : rate > 0 ? `За темпу ${money(Math.round(rate))} на місяць залишилось приблизно ${Math.ceil(rest / rate)} міс.` : 'Зроби перший внесок, і з’явиться прогноз.';
+  sheet(head(esc(g.name)) + `<div style="display:grid;place-items:center;margin-top:4px">${catGauge(g.color, p, 190)}</div>
+  <div style="text-align:center"><div class="dis" style="font-size:54px;margin-top:8px">${Math.floor(p * 100)}%</div><div class="mu" style="margin-top:6px">${money(Math.round(b))} з ${money(g.target)} · залишилось ${money(Math.round(rest))}</div></div>
+  <div class="row between" style="margin:18px 6px 0">${[25, 50, 75, 100].map(m => `<div style="text-align:center;font-size:11.5px;color:var(--mu)"><span class="dot" style="margin:0 auto 6px;width:30px;height:30px;background:${p * 100 >= m ? g.color : 'var(--bg)'}">${p * 100 >= m ? ic('check', 14) : ''}</span>${m}%</div>`).join('<i style="flex:1;height:2px;background:var(--hl);margin-bottom:22px"></i>')}</div>
+  <div class="w mt mu" style="line-height:1.45">${eta}</div>
+  <div class="row" style="margin-top:14px"><button class="cta" style="flex:1" onclick="A.goalMove('${id}',1)">Поповнити</button><button class="cta sec" style="flex:1" ${b > 0 ? '' : 'disabled style="flex:1;opacity:.45"'} onclick="A.goalMove('${id}',-1)">Забрати</button></div>
+  <button class="cta sec wide" onclick="A.goalEdit('${id}')">Змінити ціль</button>`); };
+A.goalMove = (id, dir) => { const g = S.accounts.find(a => a.id === id), w = wallets(); if (!w.length) return A.accEdit('');
+  sheet(head(dir > 0 ? 'Поповнити: ' + esc(g.name) : 'Забрати з: ' + esc(g.name)) + `<label><span class="fl">Сума</span><input class="inp dis" id="gm" type="number" inputmode="decimal" placeholder="0" style="height:72px;font-size:36px;letter-spacing:-1.5px"></label>
+  <label><span class="fl">${dir > 0 ? 'З якого рахунку' : 'На який рахунок'}</span><select class="inp" id="ga">${w.map(a => `<option value="${a.id}">${esc(a.name)} · ${money(balance(a.id))}</option>`).join('')}</select></label>
+  <div class="mu" style="margin-top:10px">${dir > 0 ? 'Це переказ самому собі, у витрати він не потрапить.' : `У скарбничці зараз ${money(balance(id))}.`}</div>
+  <button class="cta wide" onclick="A.goalMoveSave('${id}',${dir})">${dir > 0 ? 'Відкласти' : 'Забрати'}</button>`); };
+A.goalMoveSave = (id, dir) => { const x = fnum('gm'), acc = val('ga'); if (!(x > 0) || (dir < 0 && x > balance(id) + 0.001)) return;
+  S.tx.push(stamp({ date: iso(), type: 'transfer', amount: x, account: dir > 0 ? acc : id, toAccount: dir > 0 ? id : acc, category: '', note: dir > 0 ? 'У скарбничку' : 'Зі скарбнички' })); save(); A.goal(id); };
+const GCOL = ['#494fdf', '#e61e49', '#00a87e', '#ec7e00', '#007bc2', '#8f5bff'];
+A.goalEdit = id => { if (id !== undefined) ge = id ? { ...S.accounts.find(a => a.id === id) } : { id: '', name: '', target: '', color: GCOL[goals().length % 6] };
+  const empty = ge.id && Math.abs(balance(ge.id)) < 0.005;
+  sheet(head(ge.id ? 'Ціль' : 'Нова ціль') + `<label><span class="fl">На що збираємо</span><input class="inp" id="gn" value="${esc(ge.name)}" placeholder="Наприклад: Відпустка"></label>
+  <label><span class="fl">Скільки потрібно</span><input class="inp" id="gt" type="number" inputmode="decimal" value="${ge.target}" placeholder="0"></label>
+  <span class="fl">Колір котика</span><div class="row">${GCOL.map(c => `<button class="acd" style="background:${c}" aria-label="Колір" aria-pressed="${ge.color === c}" onclick="A.goalColor('${c}')"></button>`).join('')}</div>
+  <button class="cta wide" onclick="A.goalSave()">Зберегти</button>${ge.id ? `<button class="cta sec wide" ${empty ? '' : 'disabled style="opacity:.45"'} onclick="A.goalDel()">${empty ? 'Видалити ціль' : 'Щоб видалити, спершу забери гроші'}</button>` : ''}`); };
+A.goalColor = c => { ge.name = val('gn'); ge.target = fnum('gt') || ''; ge.color = c; A.goalEdit(); };
+A.goalSave = () => { const name = val('gn'), target = fnum('gt'); if (!name || !(target > 0)) return; const rec = { name, target, color: ge.color, kind: 'goal', opening: 0 };
+  let id = ge.id; if (id) Object.assign(S.accounts.find(a => a.id === id), rec, { updatedAt: new Date().toISOString() }); else { const a = stamp(rec); id = a.id; S.accounts.push(a); } save(); A.goal(id); };
+A.goalDel = () => { S.accounts = S.accounts.filter(a => a.id !== ge.id); closeSheet(); save(); };
