@@ -4,7 +4,7 @@ export const CATS = [
   { id: 'food', name: 'Продукти', color: '#00a87e', icon: 'cart' },
   { id: 'cafe', name: 'Кафе', color: '#e61e49', icon: 'cup' },
   { id: 'transport', name: 'Транспорт', color: '#007bc2', icon: 'bus' },
-  { id: 'home', name: 'Дім', color: '#8f5bff', icon: 'home' },
+  { id: 'home', name: 'Дім і побут', color: '#8f5bff', icon: 'home' },
   { id: 'health', name: 'Здоров’я', color: '#ec7e00', icon: 'heart' },
   { id: 'fun', name: 'Розваги', color: '#b09000', icon: 'film' },
   { id: 'fixed', name: 'Обов’язкові', color: '#8d969e', icon: 'check' },
