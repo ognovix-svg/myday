@@ -11,7 +11,15 @@ const dayName = d => d === iso() ? 'Сьогодні' : d === addDays(iso(), -1)
 const pl = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
 const pct = (a, b) => Math.min(100, b ? a / b * 100 : 0);
 
+// Жарт на прохання Максима: у логіна zhenya розділ «Їжа» перекрито стрічкою. Прибрати — видалити цей блок.
+const TAPE = 'repeating-linear-gradient(45deg,#ffd400 0 22px,#111 22px 44px)';
+const tape = (rot, top) => `<div style="position:absolute;left:-15%;right:-15%;top:${top};transform:rotate(${rot}deg);background:${TAPE};padding:7px 0;box-shadow:0 6px 20px rgba(0,0,0,.5)"><div style="background:#ffd400;color:#111;font-weight:800;letter-spacing:2px;text-align:center;font-size:22px;padding:8px 0;margin:0 12%">НАХУЙ НАДО</div></div>`;
 export function renderFood() {
+  if (S.sync.user !== 'zhenya') return foodScreen();
+  return `<div style="position:relative;min-height:80vh;overflow:hidden"><div style="filter:blur(3px) grayscale(.6);opacity:.45;pointer-events:none;user-select:none" aria-hidden="true">${foodScreen()}</div>
+  ${tape(-14, '30%')}${tape(11, '52%')}</div>`;
+}
+function foodScreen() {
   const t = targets(), list = foodOn(day), s = sumFood(list), w = S.water[day] || 0, wk = weekStats(day), bad = list.filter(f => f.flag);
   const meals = MEALS.slice(0, S.profile.meals > 3 ? 4 : 3).concat(S.profile.meals > 3 || !list.some(f => f.meal === 'Перекус') ? [] : ['Перекус']);
   return `<div class="top"><span class="mu">Їжа</span><div class="row"><button class="ib" aria-label="Розпізнати їжу за фото" onclick="A.aiPhoto()">${ic('cam', 20)}</button><button class="ib" aria-label="Порада від ШІ" onclick="A.aiAdvice()">${ic('spark', 20)}</button></div></div>
