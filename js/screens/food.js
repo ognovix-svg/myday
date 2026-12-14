@@ -17,7 +17,8 @@ const tape = (rot, top) => `<div style="position:absolute;left:-15%;right:-15%;t
 export function renderFood() {
   if (S.sync.user !== 'zhenya') return foodScreen();
   return `<div style="position:relative;min-height:80vh;overflow:hidden"><div style="filter:blur(3px) grayscale(.6);opacity:.45;pointer-events:none;user-select:none" aria-hidden="true">${foodScreen()}</div>
-  ${tape(-14, '30%')}${tape(11, '52%')}</div>`;
+  ${tape(-12, '70px')}${tape(9, '190px')}
+  <img src="img/nahuy.jpg" alt="Нахуй надо" style="position:absolute;left:50%;top:300px;width:68%;max-width:300px;transform:translateX(-50%) rotate(-6deg);border:6px solid #fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.6)"></div>`;
 }
 function foodScreen() {
   const t = targets(), list = foodOn(day), s = sumFood(list), w = S.water[day] || 0, wk = weekStats(day), bad = list.filter(f => f.flag);
