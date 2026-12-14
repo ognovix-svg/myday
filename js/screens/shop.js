@@ -21,6 +21,7 @@ export function renderShop() {
   <div class="seg s"><i style="flex:${cart.length || 0.001};background:var(--tx)"></i><i style="flex:${todo.length || 0.001};background:var(--hl)"></i></div>
   <form class="row" style="margin-top:14px" onsubmit="A.shopAdd(event)"><input class="inp round" id="ni" placeholder="Що купити" aria-label="Новий товар" autocomplete="off"><button class="ib on" style="width:48px;height:48px" aria-label="Додати">${ic('plus', 20)}</button></form>
   ${hints.length ? `<div class="hs" style="margin-top:10px">${hints.map(n => `<button class="chip" onclick="A.shopQuick('${esc(n).replace(/'/g, '')}')">+ ${esc(n)}</button>`).join('')}</div>` : ''}
+  <div class="row" style="margin-top:10px"><button class="chip" onclick="A.shopAi()"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Що докупити</button><button class="chip" onclick="A.coach('shop')"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Поради ШІ</button></div>
   ${!S.shop.length ? `<div class="empty">Список порожній. Додай товари вгорі або відкрий рецепт у розділі «Їжа» й натисни «Продукти до списку покупок».</div>` : ''}
   ${depts.map(d => { const it = todo.filter(x => x.dept === d); return `<h4><span>${d}</span><span>${sum(it) ? money(sum(it)) : ''}</span></h4><div class="w flat">${it.map(row).join('')}</div>`; }).join('')}
   ${cart.length ? `<h4><span>У кошику</span><span>${money(got)}</span></h4><div class="w flat">${cart.map(row).join('')}</div>

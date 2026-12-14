@@ -21,7 +21,7 @@ export function renderToday() {
   <div class="w flat mt">
    <button class="li" onclick="A.go('shop')"><span class="dot" style="background:#ec7e00">${ic('cart', 18)}</span><span class="grow">Покупки<small>${todo.length ? 'Залишилось купити: ' + todo.length : S.shop.length ? 'Усе в кошику' : 'Список порожній'}</small></span><b>${todo.length ? money(todo.reduce((s, x) => s + (x.price || 0) * (x.qty || 1), 0)) : ''}</b></button>
    <button class="li" onclick="A.go('cats')"><span class="dot" style="background:var(--bg)">${la ? cat(catColor(li), la[3], la[4], 26) : ''}</span><span class="grow">${la ? la[1] : 'Котики'}<small>${la ? 'Останній котик' : 'Поки нікого'}</small></span><b class="dim">${got.length}/${ACH.length}</b></button></div>
-  <h4>Порада дня</h4><div class="w" style="font-size:13.5px;line-height:1.45">${tips()[0]}</div>`;
+  <h4><span>Порада дня</span><button class="chip" onclick="A.askOpen()"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Запитати ШІ</button></h4><div class="w" style="font-size:13.5px;line-height:1.45">${tips()[0]}</div>`;
 }
 
 export function renderCats() {
