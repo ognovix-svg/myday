@@ -125,7 +125,12 @@ export function planInfo() {
   const today = sum(t => t.type === 'expense' && t.category !== 'fixed' && t.date === iso());
   const put = sum(t => t.type === 'transfer' && isGoal(t.toAccount)) - sum(t => t.type === 'transfer' && isGoal(t.account));
   const free = income - (p.fixed || 0) - (p.save || 0), now = new Date(), left = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
-  return { income, byFact: !p.income, free, spent, fixedPaid, put, today, left, daily: Math.max(0, (free - (spent - today)) / left) };
+  // Реальні гроші: що є на рахунках (без скарбничок) мінус ще не сплачені обов’язкові й ще не відкладене.
+  // Ліміт на день — менший із двох: за планом і за реальними грошима (не можна витратити більше, ніж є).
+  const bills = p.bills || [], unpaid = bills.length ? bills.filter(b => !billPaid(b)).reduce((s, b) => s + b.amount, 0) : Math.max(0, (p.fixed || 0) - fixedPaid);
+  const cash = total(), saveLeft = Math.max(0, (p.save || 0) - put), real = cash - unpaid - saveLeft;
+  const byPlan = Math.max(0, (free - (spent - today)) / left), byReal = Math.max(0, (real + today) / left);
+  return { income, byFact: !p.income, free, spent, fixedPaid, put, today, left, cash, unpaid, saveLeft, real, byPlan, byReal, limitedByReal: byReal < byPlan, daily: Math.min(byPlan, byReal) };
 }
 const bar = (label, a, b, color) => `<div class="row between" style="font-size:12.5px;margin-top:14px"><span>${label}</span><span class="mu">${money(Math.round(a))} з ${money(Math.round(b))}</span></div><div class="thin" style="margin-top:6px"><i style="width:${b > 0 ? Math.min(a / b * 100, 100) : 0}%;background:${color}"></i></div>`;
 function planWidget() {
@@ -136,7 +141,8 @@ function planWidget() {
   <div class="mu" style="margin-top:12px">Сьогодні можна витратити</div><div class="dis" style="font-size:40px;letter-spacing:-1.5px;margin:6px 0;${over ? 'color:#e23b4a' : ''}">${money(Math.round(Math.max(0, i.daily - i.today)))}</div>
   <div class="mu">${over ? `перевитрата за день ${money(Math.round(i.today - i.daily))}` : `витрачено сьогодні ${money(Math.round(i.today))} з ${money(Math.round(i.daily))}`} · до кінця місяця ${i.left} дн.</div>
   ${bar('Вільні гроші', i.spent, i.free, i.spent > i.free ? '#e23b4a' : '#00a87e')}${p.fixed ? bar('Обов’язкові платежі', i.fixedPaid, p.fixed, '#8d969e') : ''}${(p.bills || []).length ? `<div style="margin-top:8px">${p.bills.map(b => { const ok = billPaid(b); return `<div class="row between" style="font-size:12.5px;margin-top:6px"><span${ok ? ' class="mu"' : ''}>${ok ? '✓ ' : ''}${esc(b.name)} · ${money(b.amount)}</span>${ok ? '<span class="mu">сплачено</span>' : `<button class="chip" onclick="A.billPay('${b.id}')">Сплатити</button>`}</div>`; }).join('')}</div>` : ''}${p.save ? bar('У скарбнички', Math.max(0, i.put), p.save, '#494fdf') : ''}
-  <div class="mu" style="margin-top:12px">Дохід ${money(Math.round(i.income))}${i.byFact ? ' — за внесеними доходами' : ' — з плану'}</div>
+  <div class="mu" style="margin-top:12px;line-height:1.45">На рахунках ${money(Math.round(i.cash))}${i.unpaid ? `, ще сплатити ${money(Math.round(i.unpaid))}` : ''}${i.saveLeft ? `, ще відкласти ${money(Math.round(i.saveLeft))}` : ''}${i.real < 0 ? ` — <span style="color:#e23b4a">бракує ${money(Math.round(-i.real))}</span>. Коли надійде зарплата, внеси її кнопкою «Дохід» — ліміт перерахується.` : i.limitedByReal ? ' — ліміт рахується від реальних грошей, бо їх менше, ніж за планом.' : ''}</div>
+  <div class="mu" style="margin-top:6px">Дохід ${money(Math.round(i.income))}${i.byFact ? ' — за внесеними доходами' : ' — з плану'}</div>
   <button class="chip" style="margin-top:10px" onclick="A.planHow()">Як рахується?</button></div>`;
 }
 // Обов’язкові платежі — список (оренда, зв’язок, кредит…); fixed = їх сума. Старий план з однією сумою стає одним рядком.
@@ -156,9 +162,11 @@ A.planEdit = keep => { if (!keep) pe = { income: S.plan.income || 0, save: S.pla
 A.planHow = () => { const i = planInfo(); if (!i) return; const all = Object.values(S.budgets).reduce((s, x) => s + x, 0);
   sheet(head('Як рахується ліміт') + `<div style="font-size:14px;line-height:1.6">
   <b>1. Вільні гроші</b> = дохід ${money(Math.round(i.income))} − обов’язкові ${money(S.plan.fixed || 0)} − відкласти ${money(S.plan.save || 0)} = <b>${money(Math.round(i.free))}</b>.<br>
-  <b>2. Ліміт на день</b> = (вільні − уже витрачено ${money(Math.round(i.spent - i.today))}) ÷ ${i.left} дн. до кінця місяця = <b>${money(Math.round(i.daily))}</b>. Витрати сьогодні віднімаються від нього.<br>
-  <b>3. Обов’язкові</b> (оренда, зв’язок, кредит) уже відняті на кроці 1, тому витрата в категорії «Обов’язкові» ліміт не зменшує.<br>
-  <b>4. Бюджети категорій</b> ділять ці самі вільні гроші: ${all ? `розподілено ${money(Math.round(all))}` : 'поки не задані'}. Загальний ліміт від них не змінюється — вони показують, скільки з нього на продукти, кафе тощо, і попереджають, коли категорія вичерпується. «Дім і побут» — речі для дому, а не оренда.</div>
+  <b>2. За планом</b>: (вільні − уже витрачено ${money(Math.round(i.spent - i.today))}) ÷ ${i.left} дн. = ${money(Math.round(i.byPlan))} на день.<br>
+  <b>3. За реальними грошима</b>: на рахунках ${money(Math.round(i.cash))} − ще сплатити обов’язкові ${money(Math.round(i.unpaid))} − ще відкласти ${money(Math.round(i.saveLeft))} = ${money(Math.round(i.real))}; ÷ ${i.left} дн. = ${money(Math.round(i.byReal))} на день.<br>
+  <b>Ліміт на сьогодні</b> — менше з двох: <b>${money(Math.round(i.daily))}</b>. Витрати сьогодні віднімаються від нього. Новий дохід (кнопка «Дохід») збільшує гроші на рахунках, і ліміт росте.<br>
+  <b>Обов’язкові</b> (оренда, зв’язок, кредит) уже відняті, тому витрата в категорії «Обов’язкові» ліміт не зменшує.<br>
+  <b>Бюджети категорій</b> ділять ці самі вільні гроші: ${all ? `розподілено ${money(Math.round(all))}` : 'поки не задані'}. Загальний ліміт від них не змінюється — вони показують, скільки з нього на продукти, кафе тощо, і попереджають, коли категорія вичерпується. «Дім і побут» — речі для дому, а не оренда.</div>
   <button class="cta wide" onclick="A.closeSheet()">Зрозуміло</button>`); };
 A.billAdd = () => { readPlan(); pe.bills.push({ id: uid(), name: '', amount: 0 }); A.planEdit(true); };
 A.billDel = id => { readPlan(); pe.bills = pe.bills.filter(b => b.id !== id); A.planEdit(true); };
