@@ -43,7 +43,12 @@ export function weekStats(date = iso()) {
   return { list: days, days: filled.length, avg: filled.length ? Math.round(filled.reduce((a, x) => a + x.kcal, 0) / filled.length) : 0 };
 }
 // Меню дня под анкету: по одному рецепту на приём, ближе всего к доле нормы
+// Меню від ШІ діє 7 днів від S.mealPlan.from; поза ним — добір із вбудованих рецептів
+export const planRecipe = id => S.mealPlan && S.mealPlan.recipes.find(r => r.id === id);
+export const planDay = date => { const m = S.mealPlan; if (!m || date < m.from || date > addDays(m.from, 6)) return null;
+  const i = Math.round((new Date(date + 'T12:00:00') - new Date(m.from + 'T12:00:00')) / 864e5); return (m.days[i] || []).map(planRecipe).filter(Boolean); };
 export function menuFor(date = iso()) {
+  const fromPlan = planDay(date); if (fromPlan && fromPlan.length) return fromPlan;
   const t = targets(), share = { 'Сніданок': 0.25, 'Обід': 0.35, 'Вечеря': 0.3, 'Перекус': 0.1 }, seed = Number(date.replace(/-/g, ''));
   return Object.keys(share).slice(0, S.profile.meals > 3 ? 4 : 3).map(meal => {
     const pool = allRecipes().filter(r => r.meal === meal).sort((a, b) => Math.abs(a.kcal - t.kcal * share[meal]) - Math.abs(b.kcal - t.kcal * share[meal]));
