@@ -1,10 +1,11 @@
 // Синхронізація з Google Таблицею через той самий сервер, що й ШІ (backend/Code.gs, kind 'sync').
-// Спільне для всіх користувачів: рахунки, операції, покупки, походи, бюджети, план, постійні товари.
-// Особисте: їжа, тренування, свої продукти, рецепти ШІ, анкета, оформлення, вода, відео, котики.
+// Спільне для всіх користувачів: покупки, походи, постійні товари.
+// Особисте (за логіном): рахунки, операції, бюджети, план місяця, їжа, тренування, свої продукти, рецепти ШІ, анкета, оформлення, вода, відео, котики.
+// До 2026-12-14 гроші були спільні; S.sync.v < 2 означає, що бюджети й план треба ще раз відправити як особисті.
 // Конфлікти: перемагає запис із пізнішим updatedAt.
 import { S, save, snap, persist, onChange, SYNCED } from './store.js';
 
-const KEYS = { profile: 0, look: 0, water: 0, videos: 0, got: 0, stats: 0, budgets: 1, plan: 1, staples: 1 }; // 1 — спільне
+const KEYS = { profile: 0, look: 0, water: 0, videos: 0, got: 0, stats: 0, budgets: 0, plan: 0, staples: 1 }; // 1 — спільне
 export const syncReady = () => !!(S.ai.url && S.ai.token && S.sync.user);
 export const state = { busy: false, error: '', at: '' };
 let timer = null, applying = false, listeners = [];
@@ -14,6 +15,7 @@ export async function syncNow() {
   if (!syncReady() || state.busy) return false;
   state.busy = true; state.error = ''; listeners.forEach(f => f());
   try {
+    if ((S.sync.v || 1) < 2) { delete S.sync.sent.budgets; delete S.sync.sent.plan; S.sync.v = 2; }
     const started = new Date().toISOString(), first = !S.sync.last, me = S.sync.user;
     // 1. що відправити
     const changes = {}, sentGone = {};
