@@ -10,6 +10,7 @@ import { renderFood } from './screens/food.js';
 import { renderSurvey, surveyOpen, startSurvey } from './screens/onboarding.js';
 import { startSync } from './sync.js';
 import './coach.js';
+import './bank.js';
 
 const TABS = [['today', 'Сьогодні', 'home', renderToday], ['money', 'Гроші', 'wallet', renderMoney], ['sport', 'Спорт', 'sport', renderSport], ['shop', 'Покупки', 'cart', renderShop], ['food', 'Їжа', 'food', renderFood], ['cats', 'Котики', 'cat', renderCats]];
 let tab = 'today';
