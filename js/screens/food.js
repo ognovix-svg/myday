@@ -2,7 +2,7 @@
 import { S, save, stamp, iso, addDays, foodOn, sumFood, num, uid } from '../store.js';
 import { A, ic, sheet, closeSheet, head, esc, val, fnum, chips, toast, $ } from '../ui.js';
 import { FOODS, MEALS, DEPTS, flagOf, allowed, NEON } from '../data.js';
-import { targets, tips, weekStats, menuFor, allRecipes, flagName, planRecipe, planDay } from '../nutrition.js';
+import { targets, tips, weekStats, menuFor, allRecipes, flagName, planRecipe, planDay, planShare } from '../nutrition.js';
 import { aiReady, ask, persona, shrink } from '../ai.js';
 
 let day = iso(), pick = null, pending = null;
@@ -26,7 +26,7 @@ export function renderFood() {
   ${bad.length ? `<h4>Зайве за день</h4><div class="w"><div class="row between"><span>${bad.length} ${pl(bad.length, 'позиція', 'позиції', 'позицій')} · ${num(bad.reduce((a, f) => a + f.kcal, 0))} ккал</span><span class="tag">${Math.round(bad.reduce((a, f) => a + f.kcal, 0) / (s.kcal || 1) * 100)}% дня</span></div><div class="mu" style="margin-top:8px">${bad.map(f => esc(f.name)).join(', ')}</div></div>` : ''}
   <h4>Поради на ${dayName(day).toLowerCase()}</h4><div class="w" style="font-size:13.5px;line-height:1.45">${tips(day).map(x => `<div>${x}</div>`).join('<div style="border-top:1px solid var(--hl);margin:12px 0"></div>')}</div>
   <h4><span>Тиждень · у середньому ${wk.avg ? num(wk.avg) : '—'} ккал</span></h4><div class="w"><div class="bars">${wk.list.map(x => `<div><i style="height:${Math.max(4, pct(x.kcal, t.kcal * 1.3))}%;background:${!x.kcal ? 'var(--hl)' : x.kcal > t.kcal * 1.05 ? '#e23b4a' : x.d === day ? 'var(--tx)' : '#00a87e'}"></i>${new Date(x.d + 'T12:00:00').toLocaleDateString('uk-UA', { weekday: 'short' })}</div>`).join('')}</div></div>
-  <h4><span>${planDay(day) ? 'Меню від ШІ' : 'Меню під твою анкету'}</span>${planDay(day) ? `<button class="chip" onclick="A.aiWeekShow()">Увесь тиждень</button>` : `<button class="chip" onclick="A.recipesAll()">Усі рецепти</button>`}</h4>
+  <h4><span>${planDay(day) ? ((S.mealPlan.people || []).length > 1 ? 'Спільне меню від ШІ' : 'Меню від ШІ') : 'Меню під твою анкету'}</span>${planDay(day) ? `<button class="chip" onclick="A.aiWeekShow()">Увесь тиждень</button>` : `<button class="chip" onclick="A.recipesAll()">Усі рецепти</button>`}</h4>
   <div class="hs">${menuFor(day).map((r, i) => `<button class="w" style="width:176px" onclick="A.recipe('${r.id}')"><span class="tag n" style="margin:0">${r.meal}</span><div style="font-weight:600;font-size:15px;line-height:1.2;min-height:54px;margin-top:10px">${esc(r.name)}</div><div class="mu" style="margin-top:6px">${r.kcal} ккал · ${r.time} хв</div></button>`).join('')}
     <button class="w ai" style="width:176px" onclick="A.aiRecipe()"><span style="color:${NEON[3]}">${ic('spark', 22)}</span><div style="font-weight:600;font-size:15px;line-height:1.2;min-height:54px;margin-top:10px">Новий рецепт від ШІ</div><div class="mu" style="margin-top:6px">під норму та смаки</div></button></div>
   ${S.mealPlan && planDay(iso()) ? `<div class="mu" style="margin-top:10px">Меню від ШІ діє до ${new Date(addDays(S.mealPlan.from, 6) + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}.</div>` : ''}
@@ -77,13 +77,13 @@ A.foodCustomSave = () => { const name = val('cn'), kcal = fnum('ck'); if (!name 
 
 // ---- рецепты ----
 const findRecipe = id => planRecipe(id) || allRecipes().find(r => r.id === id) || S.aiRecipes.find(r => r.id === id);
-A.recipe = id => { const r = findRecipe(id); sheet(head(esc(r.name)) + `<div class="mu">${r.meal} · ${r.kcal} ккал · білок ${r.p} г · ${r.time} хв${r.ai ? ' · від ШІ' : ''}</div>
+A.recipe = id => { const r = findRecipe(id), share = planRecipe(id) && S.mealPlan.std ? planShare() : 0; sheet(head(esc(r.name)) + `<div class="mu">${r.meal} · ${r.kcal} ккал · білок ${r.p} г · ${r.time} хв${r.ai ? ' · від ШІ' : ''}</div>${share ? `<div class="mu" style="margin-top:4px">Це стандартна порція; твоя — ×${share} (≈ ${Math.round(r.kcal * share)} ккал). Продукти вказано на одну стандартну порцію.</div>` : ''}
   <span class="fl">Продукти</span><div class="w flat">${r.ing.map(i => `<div class="li"><span>${esc(i[0])}</span><span class="r mu" style="font-weight:400">${esc(i[1])}</span></div>`).join('')}</div>
   <span class="fl">Як готувати</span><div class="w flat">${r.steps.map((x, j) => `<div class="li"><span class="dis dim" style="font-size:18px;letter-spacing:0;width:20px">${j + 1}</span><span>${esc(x)}</span></div>`).join('')}</div>
   <button class="cta wide" onclick="A.recipeToShop('${id}')">Продукти до списку покупок</button><button class="cta sec wide" onclick="A.recipeEat('${id}')">Записати в щоденник як з’їдене</button>`); };
 A.recipesAll = () => sheet(head('Рецепти під анкету') + `<div>${allRecipes().map(r => `<button class="li" onclick="A.recipe('${r.id}')"><span class="grow">${esc(r.name)}<small>${r.meal} · ${r.kcal} ккал · ${r.time} хв${r.ai ? ' · від ШІ' : ''}</small></span>${ic('right', 18)}</button>`).join('')}</div><button class="cta sec wide ai" onclick="A.aiRecipe()">Новий рецепт від ШІ</button>`);
 A.recipeToShop = id => { const r = findRecipe(id); let n = 0; r.ing.forEach(i => { if (!S.shop.some(s => s.name.toLowerCase() === i[0].toLowerCase() && !s.done)) { S.shop.push(stamp({ name: i[0], qty: 1, note: i[1], price: 0, dept: DEPTS[i[2]] || 'Інше', done: false, from: r.name })); n++; } }); S.stats.recipes++; closeSheet(); save(); toast({ icon: ic('cart', 20), top: 'У списку покупок', title: n ? `Додано: ${n}` : 'Усе вже у списку' }); };
-A.recipeEat = id => { const r = findRecipe(id), f = Math.round(r.kcal * 0.3 / 9); S.food.push(stamp({ date: day, meal: r.meal, name: r.name, grams: 0, kcal: r.kcal, p: r.p, f, c: Math.max(0, Math.round((r.kcal - r.p * 4 - f * 9) / 4)), flag: '', tags: r.tags })); closeSheet(); save(); };
+A.recipeEat = id => { const r0 = findRecipe(id), k = planRecipe(id) ? planShare() : 1, r = { ...r0, kcal: Math.round(r0.kcal * k), p: Math.round(r0.p * k) }, f = Math.round(r.kcal * 0.3 / 9); S.food.push(stamp({ date: day, meal: r.meal, name: r.name, grams: 0, kcal: r.kcal, p: r.p, f, c: Math.max(0, Math.round((r.kcal - r.p * 4 - f * 9) / 4)), flag: '', tags: r.tags })); closeSheet(); save(); };
 
 // ---- ИИ ----
 const aiOff = () => sheet(head('ШІ поки не підключено') + `<p style="font-size:14px;line-height:1.5">Розпізнавання їжі за фото, нові рецепти та розбір дня працюють через Gemini. Щоб увімкнути, потрібен власний безкоштовний ключ і п’ять хвилин налаштування.</p><button class="cta wide" onclick="A.openSettings()">Відкрити налаштування</button>`);
@@ -102,14 +102,15 @@ A.aiAdvice = async () => { if (!aiReady()) return aiOff(); aiWait('Розбир�
 const DAYN = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
 A.aiWeek = async () => { if (!aiReady()) return aiOff(); sheet(head('Складаю меню') + `<div class="empty">Добираю страви на 7 днів під твою норму й смаки… це може тривати до хвилини.</div>`);
   try {
-    const n = S.profile.meals > 3 ? 4 : 3, r = await ask('mealplan', { persona: persona(), meals: MEALS.slice(0, n), likes: S.food.slice(-40).map(f => f.name) });
+    const n = S.profile.meals > 3 ? 4 : 3, r = await ask('mealplan', { user: S.sync.user, persona: persona(), meals: MEALS.slice(0, n), likes: S.food.slice(-40).map(f => f.name) });
     const recipes = (r.recipes || []).filter(x => x && x.id && x.name && Array.isArray(x.ing)).map(x => ({ id: 'mp' + String(x.id).replace(/[^\w]/g, ''), ai: true, name: String(x.name), meal: MEALS.includes(x.meal) ? x.meal : 'Обід', kcal: Math.round(+x.kcal) || 0, p: Math.round(+x.p) || 0, time: Math.round(+x.time) || 20, tags: Array.isArray(x.tags) ? x.tags : [], ing: x.ing.filter(i => Array.isArray(i) && i[0]).map(i => [String(i[0])[0].toUpperCase() + String(i[0]).slice(1), String(i[1] || ''), +i[2] || 8]), steps: Array.isArray(x.steps) ? x.steps.map(String) : [] }));
     const ids = new Set(recipes.map(x => x.id)), days = (r.days || []).slice(0, 7).map(d => (Array.isArray(d) ? d : []).map(id => 'mp' + String(id).replace(/[^\w]/g, '')).filter(id => ids.has(id)));
     if (recipes.length < 3 || days.length < 7 || days.some(d => !d.length)) throw new Error('ШІ повернув неповне меню. Спробуй ще раз.');
-    S.mealPlan = { from: iso(), recipes, days }; S.stats.recipes++; save(); A.aiWeekShow();
+    const people = (r.people || []).filter(x => x && x.user && +x.kcal > 0).map(x => ({ user: String(x.user), kcal: +x.kcal }));
+    S.mealPlan = { from: iso(), recipes, days, std: +r.std || 0, people }; S.stats.recipes++; save(); A.aiWeekShow();
   } catch (e) { aiFail(e); } };
 A.aiWeekShow = () => { const m = S.mealPlan; if (!m) return;
-  sheet(head('Меню на тиждень') + `<div class="mu" style="line-height:1.45">Страви повторюються, щоб не готувати щодня нове. Натисни страву, щоб побачити рецепт.</div>
+  sheet(head('Меню на тиждень') + `<div class="mu" style="line-height:1.45">${(m.people || []).length > 1 ? `Спільне меню на ${m.people.length}: страви однакові, порції різні. Твоя порція — ×${planShare()} від стандартної (≈ ${num(Math.round(m.std * planShare() / 10) * 10)} ккал на день). ` : ''}Калорії нижче — на одну стандартну порцію. Страви повторюються, щоб не готувати щодня нове.</div>
   ${m.days.map((d, i) => { const date = addDays(m.from, i), list = d.map(planRecipe).filter(Boolean), k = list.reduce((s, x) => s + x.kcal, 0);
     return `<h4><span>${DAYN[(new Date(date + 'T12:00:00').getDay() + 6) % 7]}, ${new Date(date + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}</span><span>${num(k)} ккал</span></h4><div class="w flat">${list.map(x => `<button class="li" onclick="A.recipe('${x.id}')"><span class="grow">${esc(x.name)}<small>${x.meal} · ${x.kcal} ккал · білок ${x.p} г · ${x.time} хв</small></span>${ic('right', 18)}</button>`).join('')}</div>`; }).join('')}
   <button class="cta wide" onclick="A.closeSheet();A.go('shop');A.shopWeek()">Продукти на тиждень до списку</button>`); };

@@ -26,7 +26,7 @@ const blank = () => ({
   videos: {},        // {exerciseId: youtubeId}
   myFoods: [],       // свои продукты: {id,name,kcal,p,f,c,portion}
   aiRecipes: [],     // рецепты от ИИ, тот же формат, что в data.js
-  mealPlan: null,    // меню на тиждень від ШІ: {from: дата, recipes: [рецепти як у data.js], days: [[id страв дня] × 7]}
+  mealPlan: null,    // спільне меню від ШІ: {from, recipes: [рецепти, kcal і ing на 1 стандартну порцію], days: [[id] × 7], std: ккал стандартних порцій за день, people: [{user, kcal}]}
   got: {},           // ачивки: {id: дата}
   ai: { url: '', token: '' }, // адрес и ключ своего сервера (Apps Script), см. js/ai.js
   stats: { recipes: 0, impulse: 0, ai: 0 }, // счётчики для ачивок

@@ -2,7 +2,7 @@
 import { S, save, stamp, iso, addDays, money, balance, wallets } from '../store.js';
 import { A, ic, sheet, closeSheet, head, esc, val, fnum, chips, $ } from '../ui.js';
 import { DEPTS, guessDept } from '../data.js';
-import { menuFor } from '../nutrition.js';
+import { menuFor, planDay, planPortions } from '../nutrition.js';
 
 const sum = list => list.reduce((s, x) => s + (x.price || 0) * (x.qty || 1), 0);
 let edit = null;
@@ -81,10 +81,11 @@ let week = [];
 const unitOf = q => { const m = String(q).replace(',', '.').match(/^([\d.]+)\s*(.*)$/); return m ? [+m[1], m[2].trim()] : null; };
 A.shopWeek = () => {
   const need = {};
-  for (let d = 0; d < 7; d++) menuFor(addDays(iso(), d)).forEach(r => r.ing.forEach(([name, q, dept]) => {
+  // Зі спільного меню ШІ продукти вказані на 1 стандартну порцію — множимо на суму порцій усіх (planPortions)
+  for (let d = 0; d < 7; d++) { const date = addDays(iso(), d), mult = planDay(date) ? planPortions() : 1; menuFor(date).forEach(r => r.ing.forEach(([name, q, dept]) => {
     const k = name.toLowerCase(), x = need[k] || (need[k] = { name, dept: DEPTS[dept] || guessDept(name), qs: [], dishes: new Set() });
-    x.qs.push(q); x.dishes.add(r.name);
-  }));
+    const u = unitOf(q); x.qs.push(u && mult !== 1 ? `${Math.round(u[0] * mult * 10) / 10} ${u[1]}`.trim() : q); x.dishes.add(r.name);
+  })); }
   S.staples.forEach(n => { const k = n.toLowerCase(); if (!need[k]) need[k] = { name: n, dept: guessDept(n), qs: [], dishes: new Set(), staple: true }; });
   const have = new Set(S.shop.filter(x => !x.done).map(x => x.name.toLowerCase()));
   week = Object.values(need).filter(x => !have.has(x.name.toLowerCase())).map(x => {
@@ -95,7 +96,7 @@ A.shopWeek = () => {
   }).sort((a, b) => DEPTS.indexOf(a.dept) - DEPTS.indexOf(b.dept));
   A.shopWeekShow();
 };
-A.shopWeekShow = () => sheet(head('Список на тиждень') + (week.length ? `<div class="mu" style="line-height:1.45">Продукти для меню на 7 днів під твою анкету (розділ «Їжа») і постійні покупки. Зніми позначку з того, що вже є вдома.</div>
+A.shopWeekShow = () => sheet(head('Список на тиждень') + (week.length ? `<div class="mu" style="line-height:1.45">Продукти для меню на 7 днів (розділ «Їжа»)${S.mealPlan && planDay(iso()) && planPortions() > 1 ? ` на всіх: ${planPortions()} стандартних порцій на кожну страву` : ''} і постійні покупки. Зніми позначку з того, що вже є вдома.</div>
   <div class="w flat mt" style="max-height:50vh;overflow:auto">${week.map((x, i) => `<div class="li"><button class="ck" role="checkbox" aria-checked="${x.on}" aria-label="${esc(x.name)}" onclick="A.shopWeekToggle(${i})">${x.on ? ic('check', 15) : ''}</button><span class="grow ${x.on ? '' : 'dim'}">${esc(x.name)}<small>${esc(x.note)} · ${x.dept}</small></span></div>`).join('')}</div>
   <button class="cta wide" onclick="A.shopWeekAdd()">Додати ${week.filter(x => x.on).length}</button>` : '<div class="empty">Усе з меню вже є у списку.</div>'));
 A.shopWeekToggle = i => { week[i].on = !week[i].on; const s = document.querySelector('#sheet .w'), y = s ? s.scrollTop : 0; A.shopWeekShow(); const n = document.querySelector('#sheet .w'); if (n) n.scrollTop = y; };

@@ -44,6 +44,10 @@ export function weekStats(date = iso()) {
 }
 // Меню дня под анкету: по одному рецепту на приём, ближе всего к доле нормы
 // Меню від ШІ діє 7 днів від S.mealPlan.from; поза ним — добір із вбудованих рецептів
+// Порція людини в спільному меню: її норма / калорійність стандартних порцій за день (std)
+export const planShare = (user = S.sync.user) => { const m = S.mealPlan; if (!m || !m.std) return 1;
+  const me = (m.people || []).find(x => x.user === user), k = me ? me.kcal : targets().kcal; return Math.round(k / m.std * 10) / 10; };
+export const planPortions = () => { const m = S.mealPlan; if (!m || !m.std || !(m.people || []).length) return 1; return Math.round(m.people.reduce((s, x) => s + x.kcal / m.std, 0) * 10) / 10; };
 export const planRecipe = id => S.mealPlan && S.mealPlan.recipes.find(r => r.id === id);
 export const planDay = date => { const m = S.mealPlan; if (!m || date < m.from || date > addDays(m.from, 6)) return null;
   const i = Math.round((new Date(date + 'T12:00:00') - new Date(m.from + 'T12:00:00')) / 864e5); return (m.days[i] || []).map(planRecipe).filter(Boolean); };
