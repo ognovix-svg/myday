@@ -69,7 +69,7 @@ export async function syncNow() {
 // і за таймером: раз на 2 хв, а поки відкрито список покупок — кожні 10 с, щоб галочки іншої людини з’являлися одразу.
 let live = false, lastRun = 0;
 export function setLive(on) { if (on && !live) run(); live = on; }
-const run = () => { lastRun = Date.now(); return syncNow(); };
+const run = () => { if (state.busy) { clearTimeout(timer); timer = setTimeout(run, 1500); return; } lastRun = Date.now(); return syncNow(); }; // зміна під час обміну не губиться: повтор після нього
 export function startSync() {
   onChange(() => { if (applying || !syncReady()) return; clearTimeout(timer); timer = setTimeout(run, live ? 1000 : 4000); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
