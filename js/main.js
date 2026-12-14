@@ -8,7 +8,7 @@ import { renderSport } from './screens/sport.js';
 import { renderShop } from './screens/shop.js';
 import { renderFood } from './screens/food.js';
 import { renderSurvey, surveyOpen, startSurvey } from './screens/onboarding.js';
-import { startSync } from './sync.js';
+import { startSync, setLive } from './sync.js';
 import './coach.js';
 import './bank.js';
 
@@ -24,7 +24,7 @@ function render() {
   $('#nav').innerHTML = TABS.map(([k, l, i]) => `<button aria-label="${l}" ${tab === k ? 'aria-current="page"' : ''} onclick="A.go('${k}')">${ic(i, 24)}</button>`).join('');
 }
 bus.render = render;
-A.go = t => { tab = t; render(); $('#screen').scrollTop = 0; };
+A.go = t => { tab = t; setLive(t === 'shop'); render(); $('#screen').scrollTop = 0; };
 A.startSurvey = () => startSurvey();
 
 let checking = false;

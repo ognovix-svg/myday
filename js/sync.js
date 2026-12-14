@@ -65,10 +65,14 @@ export async function syncNow() {
   finally { state.busy = false; listeners.forEach(f => f()); }
 }
 
-// Автоматично: через 4 с після будь-якої зміни, при поверненні до застосунку та раз на 2 хв
+// Автоматично: після будь-якої зміни (через 4 с, на екрані покупок — через 1 с), при поверненні до застосунку
+// і за таймером: раз на 2 хв, а поки відкрито список покупок — кожні 10 с, щоб галочки іншої людини з’являлися одразу.
+let live = false, lastRun = 0;
+export function setLive(on) { if (on && !live) run(); live = on; }
+const run = () => { lastRun = Date.now(); return syncNow(); };
 export function startSync() {
-  onChange(() => { if (applying || !syncReady()) return; clearTimeout(timer); timer = setTimeout(syncNow, 4000); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
-  setInterval(() => { if (!document.hidden) syncNow(); }, 120000);
-  syncNow();
+  onChange(() => { if (applying || !syncReady()) return; clearTimeout(timer); timer = setTimeout(run, live ? 1000 : 4000); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  setInterval(() => { if (!document.hidden && !state.busy && Date.now() - lastRun >= (live ? 10000 : 120000)) run(); }, 5000);
+  run();
 }
