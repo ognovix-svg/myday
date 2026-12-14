@@ -1,6 +1,7 @@
 // Точка входа: вкладки, перерисовка, проверка ачивок после каждого сохранения.
 import { S, save, onChange } from './store.js';
-import { A, $, ic, bus } from './ui.js';
+import { A, $, ic, bus, sheetOpen } from './ui.js';
+import { BUILD } from './version.js';
 import { checkAchievements } from './achievements.js';
 import { renderToday, renderCats, applyLook } from './screens/home.js';
 import { renderMoney } from './screens/money.js';
@@ -34,4 +35,11 @@ $('#wrap').addEventListener('click', e => { if (e.target.id === 'wrap') A.closeS
 applyLook();
 if (!S.profile.onboarded) startSurvey(); else { render(); save(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Оновлення: телефон (особливо iPhone з іконки на екрані) тримає сторінку відкритою днями й не перезавантажує її.
+// Кожна публікація (publish.sh) міняє BUILD і version.txt; якщо на сайті вже інша версія — перезавантажуємось,
+// коли застосунок знову відкрили і ніщо не редагується (шторка закрита).
+const update = () => fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim();
+  if (!/^\d{4}-/.test(v) || v === BUILD || sheetOpen() || sessionStorage.getItem('myday.reload') === v) return;
+  sessionStorage.setItem('myday.reload', v); location.reload(); }).catch(() => {});
+if (location.protocol === 'https:') { update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); }); }
 startSync();

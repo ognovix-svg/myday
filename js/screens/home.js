@@ -7,6 +7,7 @@ import { ACH, catColor, lum } from '../achievements.js';
 import { acts, planInfo } from './money.js';
 import { nextTraining, nextPlanIndex, whenText } from './sport.js';
 import { aiReady } from '../ai.js';
+import { BUILD } from '../version.js';
 import { syncNow, syncReady, state as syncState, onSync } from '../sync.js';
 
 export function renderToday() {
@@ -63,6 +64,7 @@ A.openSettings = () => sheet(head('Налаштування') + `
   ${syncReady() ? `<button class="cta sec wide" onclick="A.syncNow()">Синхронізувати зараз</button>` : ''}
   <span class="fl">Дані</span><div class="row"><button class="cta sec" style="flex:1" onclick="A.exportData()">Завантажити копію</button><button class="cta sec" style="flex:1" onclick="A.importData()">Відновити з копії</button></div>
   <button class="cta sec wide" style="color:#e23b4a" onclick="A.resetAsk()">Стерти всі дані</button>
+  <div class="mu" style="text-align:center;margin-top:14px;font-size:12px">Версія ${BUILD}</div>
   <div class="mu" style="margin-top:14px;text-align:center">Дані зберігаються на цьому пристрої й, якщо підключено таблицю, у Google Таблиці.</div>`);
 // Окрема шторка підключення для нового телефона: адреса, пароль, логін → одразу синхронізація
 A.connectOpen = () => sheet(head('Підключення') + `<div class="mu" style="line-height:1.5">Введи те саме, що на іншому пристрої: «Налаштування» → розділ ШІ. Логін — свій: на всіх твоїх пристроях однаковий, у другої людини інший.</div>
