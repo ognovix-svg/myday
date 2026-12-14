@@ -19,7 +19,7 @@ export function renderSport() {
   <div class="dis h1">Тренування ${plan.letter}</div>
   <div class="mu">${idx === nextPlanIndex() ? 'найближче: ' + whenText(nt) : 'перегляд'} · близько ${plan.minutes} хв · відпочинок ${plan.rest} с</div>
   <div class="chips" style="margin-top:12px">${plans.map((x, i) => `<button class="chip" aria-pressed="${i === idx}" onclick="A.planSel(${i})">Тренування ${x.letter}</button>`).join('')}</div>
-  <div class="w flat mt">${plan.ex.map((e, i) => `<button class="li" onclick="A.ex('${e.id}',${i})"><span class="dot" style="background:${NEON[i % 6]}">${ic('play', 16)}</span><span class="grow">${e.name}<small>${e.sets}${S.videos[e.id] ? ' · відео додано' : ' · техніка й відео'}</small></span>${ic('right', 18)}</button>`).join('')}</div>
+  <div class="w flat mt">${plan.ex.map((e, i) => `<button class="li" onclick="A.ex('${e.id}',${i})"><span class="dot" style="background:${NEON[i % 6]}">${ic('play', 16)}</span><span class="grow">${e.name}<small>${e.sets}${S.videos[e.id] || e.yt ? ' · є відео' : ' · техніка й відео'}</small></span>${ic('right', 18)}</button>`).join('')}</div>
   <button class="cta wide" ${doneToday ? 'disabled style="opacity:.5"' : ''} onclick="A.workoutDone(${idx})">${doneToday ? 'Сьогодні вже позначено' : 'Тренування виконано'}</button>
   <button class="cta sec wide" onclick="A.coach('sport')"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Порада тренера від ШІ</button>
   <h4>Цей тиждень</h4><div class="w"><div class="days">${DAYS.map((d, i) => { const date = addDays(ws, i), done = S.workouts.some(w => w.date === date); return `<div style="text-align:center;font-size:12px;color:var(--mu)"><span class="dot" style="margin:0 auto 6px;background:${done ? '#00a87e' : p.days.includes(i) ? 'var(--hl)' : 'none'};color:${done ? '#fff' : 'var(--tx)'};${date === iso() ? 'outline:2px solid var(--tx);outline-offset:2px' : ''}">${done ? ic('check', 16) : ''}</span>${d}</div>`; }).join('')}</div>
@@ -30,9 +30,9 @@ A.planSel = i => { sel = i; bus.render(); };
 A.workoutDone = i => { if (S.workouts.some(w => w.date === iso())) return; S.workouts.push(stamp({ date: iso(), plan: 'АБВ'[i] })); sel = null; save(); };
 const ytId = u => { const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : /^[\w-]{11}$/.test(u) ? u : null; };
 A.ex = (id, i) => {
-  const plan = plansFor(S.profile).flatMap(p => p.ex).find(e => e.id === id), v = S.videos[id];
+  const plan = plansFor(S.profile).flatMap(p => p.ex).find(e => e.id === id), own = S.videos[id], v = own || plan.yt;
   sheet(head(plan.name) + `<div class="video">${v ? `<iframe src="https://www.youtube-nocookie.com/embed/${v}?rel=0&playsinline=1" title="Відео: ${plan.name}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : `<div><span class="dot" style="background:${NEON[i % 6]};margin:0 auto 10px;width:52px;height:52px">${ic('play', 22)}</span>Встав посилання на ролик з YouTube,<br>і він гратиме тут</div>`}</div>
-  <form class="row" style="margin-top:10px" onsubmit="A.exVideo(event,'${id}',${i})"><input class="inp" id="vu" placeholder="https://youtu.be/…" aria-label="Посилання на YouTube"><button class="cta">Готово</button></form>
+  <form class="row" style="margin-top:10px" onsubmit="A.exVideo(event,'${id}',${i})"><input class="inp" id="vu" placeholder="${own ? 'Замінити своє відео' : 'Своє відео: https://youtu.be/…'}" aria-label="Посилання на YouTube"><button class="cta">Готово</button></form>
   <a class="mu" style="display:inline-block;margin:12px 4px" href="https://www.youtube.com/results?search_query=${encodeURIComponent(plan.name + ' техніка виконання')}" target="_blank" rel="noopener">Знайти ролик на YouTube</a>
   <div class="w flat">${plan.tips.map((t, j) => `<div class="li"><span class="dis dim" style="font-size:18px;letter-spacing:0;width:20px">${j + 1}</span><span>${esc(t)}</span></div>`).join('')}</div><div class="mu" style="margin:10px 4px 0">${plan.sets}</div>`);
 };

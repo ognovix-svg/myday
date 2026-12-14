@@ -1,7 +1,8 @@
 // Раздел «Покупки»: список по отделам, количество и цена, постоянные товары, закрытие похода в расход, история.
-import { S, save, stamp, iso, money, balance, wallets } from '../store.js';
+import { S, save, stamp, iso, addDays, money, balance, wallets } from '../store.js';
 import { A, ic, sheet, closeSheet, head, esc, val, fnum, chips, $ } from '../ui.js';
 import { DEPTS, guessDept } from '../data.js';
+import { menuFor } from '../nutrition.js';
 
 const sum = list => list.reduce((s, x) => s + (x.price || 0) * (x.qty || 1), 0);
 let edit = null;
@@ -22,7 +23,7 @@ export function renderShop() {
   <form class="row" style="margin-top:14px" onsubmit="A.shopAdd(event)"><input class="inp round" id="ni" placeholder="Що купити" aria-label="Новий товар" autocomplete="off"><button class="ib on" style="width:48px;height:48px" aria-label="Додати">${ic('plus', 20)}</button></form>
   ${hints.length ? `<div class="hs" style="margin-top:10px">${hints.map(n => `<button class="chip" onclick="A.shopQuick('${esc(n).replace(/'/g, '')}')">+ ${esc(n)}</button>`).join('')}</div>` : ''}
   <div class="row" style="margin-top:10px"><button class="chip" onclick="A.shopAi()"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Що докупити</button><button class="chip" onclick="A.coach('shop')"><span style="display:inline-flex;vertical-align:-3px;margin-right:6px">${ic('spark', 15)}</span>Поради ШІ</button></div>
-  ${!S.shop.length ? `<div class="empty">Список порожній. Додай товари вгорі або відкрий рецепт у розділі «Їжа» й натисни «Продукти до списку покупок».</div>` : ''}
+  ${!S.shop.length ? `<div class="empty">Список порожній. Склади його з меню на тиждень одним натиском або додай товари вгорі.</div><button class="cta wide" onclick="A.shopWeek()">Скласти список на тиждень</button>` : `<button class="cta sec wide" onclick="A.shopWeek()">Додати продукти з меню на тиждень</button>`}
   ${depts.map(d => { const it = todo.filter(x => x.dept === d); return `<h4><span>${d}</span><span>${sum(it) ? money(sum(it)) : ''}</span></h4><div class="w flat">${it.map(row).join('')}</div>`; }).join('')}
   ${cart.length ? `<h4><span>У кошику</span><span>${money(got)}</span></h4><div class="w flat">${cart.map(row).join('')}</div>
   <button class="cta wide" onclick="A.tripAsk()">Закрити похід · ${money(got)}</button><div class="mu" style="text-align:center;margin-top:8px">Суму буде записано витратою в «Гроші», куплене зникне зі списку</div>` : ''}
@@ -74,3 +75,29 @@ A.tripClose = () => {
   S.trips.push(stamp({ date: iso(), total: t, count: cart.length, items: cart.map(x => x.name), prices: Object.fromEntries(cart.filter(x => x.price).map(x => [x.name, x.price])) }));
   S.shop = S.shop.filter(x => !x.done); closeSheet(); save();
 };
+
+// ---- список на неделю: продукты из меню (menuFor) на 7 дней + постоянные товары, без ИИ ----
+let week = [];
+const unitOf = q => { const m = String(q).replace(',', '.').match(/^([\d.]+)\s*(.*)$/); return m ? [+m[1], m[2].trim()] : null; };
+A.shopWeek = () => {
+  const need = {};
+  for (let d = 0; d < 7; d++) menuFor(addDays(iso(), d)).forEach(r => r.ing.forEach(([name, q, dept]) => {
+    const k = name.toLowerCase(), x = need[k] || (need[k] = { name, dept: DEPTS[dept] || guessDept(name), qs: [], dishes: new Set() });
+    x.qs.push(q); x.dishes.add(r.name);
+  }));
+  S.staples.forEach(n => { const k = n.toLowerCase(); if (!need[k]) need[k] = { name: n, dept: guessDept(n), qs: [], dishes: new Set(), staple: true }; });
+  const have = new Set(S.shop.filter(x => !x.done).map(x => x.name.toLowerCase()));
+  week = Object.values(need).filter(x => !have.has(x.name.toLowerCase())).map(x => {
+    const u = x.qs.map(unitOf), same = u.length && u.every(v => v && v[1] === u[0][1]);
+    const total = same ? `${Math.round(u.reduce((s, v) => s + v[0], 0) * 10) / 10} ${u[0][1]}` : x.qs.length > 1 ? x.qs.join(' + ') : x.qs[0] || '';
+    const note = x.staple ? 'купую постійно' : `${total} · ${x.dishes.size === 1 ? [...x.dishes][0] : 'для ' + x.dishes.size + ' страв'}`;
+    return { name: x.name, dept: x.dept, note, on: true };
+  }).sort((a, b) => DEPTS.indexOf(a.dept) - DEPTS.indexOf(b.dept));
+  A.shopWeekShow();
+};
+A.shopWeekShow = () => sheet(head('Список на тиждень') + (week.length ? `<div class="mu" style="line-height:1.45">Продукти для меню на 7 днів під твою анкету (розділ «Їжа») і постійні покупки. Зніми позначку з того, що вже є вдома.</div>
+  <div class="w flat mt" style="max-height:50vh;overflow:auto">${week.map((x, i) => `<div class="li"><button class="ck" role="checkbox" aria-checked="${x.on}" aria-label="${esc(x.name)}" onclick="A.shopWeekToggle(${i})">${x.on ? ic('check', 15) : ''}</button><span class="grow ${x.on ? '' : 'dim'}">${esc(x.name)}<small>${esc(x.note)} · ${x.dept}</small></span></div>`).join('')}</div>
+  <button class="cta wide" onclick="A.shopWeekAdd()">Додати ${week.filter(x => x.on).length}</button>` : '<div class="empty">Усе з меню вже є у списку.</div>'));
+A.shopWeekToggle = i => { week[i].on = !week[i].on; const s = document.querySelector('#sheet .w'), y = s ? s.scrollTop : 0; A.shopWeekShow(); const n = document.querySelector('#sheet .w'); if (n) n.scrollTop = y; };
+A.shopWeekAdd = () => { const add = week.filter(x => x.on); add.forEach(x => S.shop.push(stamp({ name: x.name, qty: 1, note: x.note, price: [...S.trips].reverse().map(t => (t.prices || {})[x.name]).find(Boolean) || 0, dept: x.dept, done: false })));
+  week = []; closeSheet(); save(); };
